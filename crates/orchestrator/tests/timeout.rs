@@ -292,6 +292,7 @@ async fn a_hung_model_times_out_the_item_blocks_and_retry_adopts_the_completed_s
             score: 0,
             words: 600,
             qa_defects: 0,
+            changes_requested: false,
             artifact_sha: [0xab; 16],
         },
     })

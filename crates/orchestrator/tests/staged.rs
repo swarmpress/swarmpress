@@ -487,6 +487,52 @@ async fn first_draft_and_review(o: &Orchestrator<Arc<dyn Store>, Arc<FakeGateway
 }
 
 #[tokio::test]
+async fn an_editors_request_for_changes_reaches_the_sim_at_any_score() {
+    // The editor asks for changes and scores 9: the thread says changes, and the digest carries
+    // the request with the score as given, so the sim revises instead of approving.
+    let asks = FakeReply::Json(json!({
+        "decision": "needs_changes", "score": 9,
+        "notes": "The source confirms the festival. It gives no closing time.",
+        "issues": [{"section": "s2", "problem": "The closing time has no source.",
+                    "fix": "Keep the description and drop the hour."}],
+        "high_risk": []
+    }));
+    let llm = writer_with(vec![("review", asks)]);
+    let store: Arc<dyn Store> = Arc::new(MemStore::new());
+    put_brief(store.as_ref(), 600).await;
+    let o = orch(llm.clone(), store.clone());
+    assert!(digest(&o.run(&job(2, JobKind::Draft, 0)).await.unwrap()).ok);
+    let out = o.run(&job(3, JobKind::Review, 0)).await.unwrap();
+    let d = digest(&out);
+    assert!(d.ok, "a request for changes is no failure: {d:?}");
+    assert_eq!(d.score, 9);
+    assert!(d.changes_requested);
+    assert_eq!(
+        serde_json::to_value(&out[0]).unwrap()["JobCompleted"]["digest"]["changes_requested"],
+        json!(true)
+    );
+    let plan = store.plan_json(COMPANY).await.unwrap();
+    let reviews: Vec<&Value> = plan["posts"][ITEM]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|p| p["type"] == "review")
+        .collect();
+    assert_eq!(reviews.len(), 1);
+    assert_eq!(reviews[0]["payload"]["verdict"], json!("changes"));
+
+    // The revision's approval carries no request, and its JSON leaves the field out.
+    assert!(digest(&o.run(&job(4, JobKind::Draft, 1)).await.unwrap()).ok);
+    let out = o.run(&job(5, JobKind::Review, 1)).await.unwrap();
+    assert_eq!(digest(&out).score, 8);
+    assert!(!digest(&out).changes_requested);
+    let wire = serde_json::to_value(&out[0]).unwrap();
+    assert!(wire["JobCompleted"]["digest"]
+        .get("changes_requested")
+        .is_none());
+}
+
+#[tokio::test]
 async fn a_revision_naming_s2_changes_only_s2() {
     let llm = Arc::new(fake_writer::fake_writer([]));
     let store: Arc<dyn Store> = Arc::new(MemStore::new());

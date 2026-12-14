@@ -1288,6 +1288,7 @@ mod tests {
                         score: 8,
                         words: 900,
                         qa_defects: 0,
+                        changes_requested: false,
                         artifact_sha: [0; 16]
                     }
                 }

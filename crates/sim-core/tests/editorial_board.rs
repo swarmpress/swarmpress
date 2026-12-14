@@ -112,6 +112,7 @@ fn complete(w: &mut World, job_id: u64, score: u8) {
             score,
             words: 950,
             qa_defects: 0,
+            changes_requested: false,
             artifact_sha: [0xab; 16],
         },
     })
@@ -489,6 +490,7 @@ fn every_malformed_outcome_is_refused() {
                 score: 0,
                 words: 0,
                 qa_defects: 0,
+                changes_requested: false,
                 artifact_sha: [0; 16],
             },
         })

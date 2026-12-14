@@ -189,6 +189,33 @@ pub struct Digest {
     pub qa_defects: u16,
     /// Commit sha of the artifact (hex), if any.
     pub artifact_sha: Option<String>,
+    /// Review jobs: the editor asked for changes (the sim's `JobDigest::changes_requested`): an
+    /// editor's "no" binds at any score. Left out of the JSON when false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub changes_requested: bool,
+}
+
+impl Digest {
+    /// The digest of an editor's review, the article's and a refresh's alike. A rejection or a
+    /// high risk is not ok: the sim blocks the item and asks the CEO. "Needs changes" binds at
+    /// any score (`changes_requested`); the sim holds the score to the company's quality bar.
+    pub fn of_review(
+        decision: agents::pipeline::ReviewDecision,
+        high_risk: bool,
+        score: u8,
+        words: u32,
+        issues: usize,
+    ) -> Digest {
+        use agents::pipeline::ReviewDecision;
+        Digest {
+            ok: !high_risk && decision != ReviewDecision::Reject,
+            score,
+            words,
+            qa_defects: u16::try_from(issues).unwrap_or(u16::MAX),
+            artifact_sha: None,
+            changes_requested: decision == ReviewDecision::NeedsChanges,
+        }
+    }
 }
 
 /// A brief agreed in a standup, as the sim needs it to create a work item.

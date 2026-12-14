@@ -28,7 +28,8 @@ jobs become overtime per policy; failures block the stage and open a ticket.
 Publish phases in `crates/sim-core/src/plan.rs`; `Effect::RequestJob{job_id, kind, project,
 work_item, brief_ref, revision, staff}` drained via `World::drain_effects()`; the 09:00 standup
 requests one Standup job per active project per day; `ServerCommand::{MeetingOutcome,
-JobCompleted, DeployLanded}` drive every transition; score ≥ the quality bar publishes, lower
+JobCompleted, DeployLanded}` drive every transition; score ≥ the quality bar publishes unless the
+editor asked for changes (`JobDigest::changes_requested`), lower or a request for changes
 revises (at most 3 revisions), then the item is blocked with an escalation ticket; a failed job
 blocks at once. See [sim.md "Job contract"](../../architecture/sim.md#job-contract-mvp). The
 Pitch/Brief/Media/QA stages, capacity limits and overtime for late jobs are still planned.

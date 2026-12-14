@@ -24,7 +24,7 @@ use agents::article_prompts::{
     page_passages, refresh_prompt, refresh_schema, update_review_prompt, Passage, RefreshAnswer,
     ReviewFrame,
 };
-use agents::pipeline::{review_schema, Brief, EditorReview, ReviewDecision};
+use agents::pipeline::{review_schema, Brief, EditorReview};
 use agents::prompts::{templates, Vars};
 use agents::research::evidence_lines;
 use agents::{CallProfile, Role};
@@ -302,6 +302,7 @@ impl<S: Store, G: Gateway> Orchestrator<S, G> {
                     score: 0,
                     words: page_words(&page),
                     qa_defects: 0,
+                    changes_requested: false,
                     artifact_sha: None,
                 },
             }]);
@@ -381,6 +382,7 @@ impl<S: Store, G: Gateway> Orchestrator<S, G> {
                 score: 0,
                 words,
                 qa_defects: 0,
+                changes_requested: false,
                 artifact_sha: Some(pr.head_sha),
             },
         }])
@@ -749,11 +751,7 @@ impl<S: Store, G: Gateway> Orchestrator<S, G> {
         art.review = Some(review.clone());
         art.sectioned_review = None;
         self.save_artifact(req, item, &art).await?;
-        let verdict = match review.decision {
-            ReviewDecision::Approve if review.score >= self.site.quality_bar => "approve",
-            ReviewDecision::Reject => "reject",
-            _ => "changes",
-        };
+        let verdict = review.decision.verdict(review.score, self.site.quality_bar);
         let mut text = review.notes.clone();
         for i in &review.issues {
             text.push_str(&format!("\n- {i}"));
@@ -775,16 +773,15 @@ impl<S: Store, G: Gateway> Orchestrator<S, G> {
             ProgressState::Done,
             json!({"score": review.score, "verdict": verdict}),
         );
-        let ok = review.high_risk.is_empty() && review.decision != ReviewDecision::Reject;
         Ok(vec![Outcome::JobCompleted {
             job_id: req.job_id,
-            digest: Digest {
-                ok,
-                score: review.score,
-                words: page_words(&page),
-                qa_defects: u16::try_from(review.issues.len()).unwrap_or(u16::MAX),
-                artifact_sha: None,
-            },
+            digest: Digest::of_review(
+                review.decision,
+                !review.high_risk.is_empty(),
+                review.score,
+                page_words(&page),
+                review.issues.len(),
+            ),
         }])
     }
 }

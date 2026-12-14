@@ -292,7 +292,7 @@ export function thresholdRows(s: EvalSummary, res: EvalResults): ThresholdRow[] 
       measured: s.committed ? `${s.committedPass} of ${s.committed} (${fmt(s.committedPassPct)})` : 'no draft committed',
       verdict: v(s.committed ? s.committedPass === s.committed : null),
     },
-    { id: 'approved', rule: 2, metric: 'approved (score ≥ bar) within 3 revisions', bar: `≥ ${T.approvedPct}%`, measured: `${s.approved} of ${s.briefs} (${fmt(s.approvedPct)})`, verdict: v(s.briefs ? s.approvedPct >= T.approvedPct : null) },
+    { id: 'approved', rule: 2, metric: 'approved (an approval, score ≥ bar) within 3 revisions', bar: `≥ ${T.approvedPct}%`, measured: `${s.approved} of ${s.briefs} (${fmt(s.approvedPct)})`, verdict: v(s.briefs ? s.approvedPct >= T.approvedPct : null) },
     { id: 'median-revisions', rule: 2, metric: 'median revisions to approval', bar: `≤ ${T.medianRevisionsMax}`, measured: fmt(s.medianRevisions, ''), verdict: v(s.medianRevisions === null ? null : s.medianRevisions <= T.medianRevisionsMax) },
   ]
   for (const st of s.stages.filter((x) => x.n > 0)) {

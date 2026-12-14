@@ -98,7 +98,9 @@ The room kinds, equipment, staff traits and project kinds are described in the g
 - **`ServerCommand`** (facts from outside the sim; in the local-first build, ADR-0038, they are
   produced by the browser's orchestrator and applied as local commands):
   - `MeetingOutcome{job_id, briefs: Vec<BriefStub{kind, writer, editor, brief_ref}>}`
-  - `JobCompleted{job_id: u64, digest: JobDigest{ok, score, words, qa_defects, artifact_sha: [u8; 16]}}`
+  - `JobCompleted{job_id: u64, digest: JobDigest{ok, score, words, qa_defects, artifact_sha: [u8; 16],
+    changes_requested}}` (`changes_requested`: a review in which the editor asked for changes;
+    absent in commands logged before world format 17, which replay as they did)
   - `JobFailed{job_id: u64, reason: JobFailure}` with `JobFailure = Model | InvalidOutput |
     NeedsMedia | NeedsPage | Timeout | Cancelled | Infrastructure` (an enum: the executor's error
     text stays outside the sim)
@@ -288,8 +290,9 @@ Text never enters the sim: a brief is an opaque `brief_ref`, a result a `JobDige
     dropped, and a StandupFailed ticket is raised)
    └─► per brief: WorkItem(article) in Draft ─► RequestJob(Draft, writer, revision 0)
 Draft   ─► JobCompleted{ok}               ─► RequestJob(Review, editor, same revision)
-Review  ─► JobCompleted{score ≥ bar (7)}  ─► the publish gate (below)
-        ─► JobCompleted{score < bar}      ─► revision + 1 ─► RequestJob(Draft, writer, revision n)
+Review  ─► JobCompleted{score ≥ bar (7), no changes requested} ─► the publish gate (below)
+        ─► JobCompleted{score < bar, or changes requested at any score}
+                                          ─► revision + 1 ─► RequestJob(Draft, writer, revision n)
            after 3 revisions               ─► Blocked + Escalation ticket
 gate    ─► ApproveAll (default)           ─► Approved, Publish stays Pending, PublishApproval ticket
         ─► ApproveMajor                   ─► Publish when score ≥ 9 and revision 0, else the ticket
@@ -385,7 +388,7 @@ JobCompleted{ok: false} │ JobFailed       ─► Blocked + Escalation, NeedsMe
 | Brief | Editor-in-Chief | EditorOffice | 30 min | Brief artifact valid |
 | Draft | Writer | desk in the Newsroom | 2 h | Page JSON valid; PR open on `drafts/<project>` |
 | Media | MediaEditor in the PhotoStudio (otherwise the writer, from the closed media index) | PhotoStudio | 30 min | Media refs resolve |
-| Edit | Editor | EditorOffice | 1 h | Score ≥ 7 approves. Below 7 → Draft, at most 3 times, then a ticket |
+| Edit | Editor | EditorOffice | 1 h | Score ≥ 7 approves unless the editor asked for changes. Below 7 or changes → Draft, at most 3 times, then a ticket |
 | QA | QA | SeoLab, or a desk | 30 min | Deterministic checks pass and the LLM coherence review is ok, with a fix loop |
 | Publish | orchestrator | ServerRoom | — | Merge → `DeployLanded` |
 

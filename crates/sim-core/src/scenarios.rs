@@ -1149,6 +1149,7 @@ fn job_done(job_id: u64, ok: bool, score: u8) -> ServerCommand {
             score,
             words: 900,
             qa_defects: 0,
+            changes_requested: false,
             artifact_sha: [0x5e; 16],
         },
     }

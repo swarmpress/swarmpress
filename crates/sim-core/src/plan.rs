@@ -1598,7 +1598,7 @@ impl World {
                 PhaseKind::Draft => Next::Phase(current + 1),
                 PhaseKind::Review => {
                     item.last_score = Some(result.score);
-                    if result.score >= bar {
+                    if result.passes_review(bar) {
                         let unasked = match autonomy {
                             AutonomyPolicy::ApproveAll => false,
                             AutonomyPolicy::ApproveMajor => {
@@ -2052,6 +2052,7 @@ mod tests {
             score: 0,
             words: 900,
             qa_defects: 0,
+            changes_requested: false,
             artifact_sha: [0; 16],
         });
         assert_eq!(p.progress_pm(400), 1000);

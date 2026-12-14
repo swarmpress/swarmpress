@@ -969,6 +969,7 @@ impl<S: Store, G: Gateway> Orchestrator<S, G> {
                 score,
                 words: u32::try_from(n).unwrap_or(u32::MAX),
                 qa_defects: u16::try_from(repaired).unwrap_or(u16::MAX),
+                changes_requested: false,
                 artifact_sha: Some(sha),
             },
         });
@@ -995,6 +996,7 @@ impl<S: Store, G: Gateway> Orchestrator<S, G> {
                     score: rec.score,
                     words: 0,
                     qa_defects: 0,
+                    changes_requested: false,
                     artifact_sha: Some(sha),
                 },
             }]

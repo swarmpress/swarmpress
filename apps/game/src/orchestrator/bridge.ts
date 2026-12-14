@@ -41,6 +41,8 @@ export interface Digest {
   words: number
   qa_defects: number
   artifact_sha: string | null
+  /** Review jobs: the editor asked for changes; the sim never approves such a review. Absent when false. */
+  changes_requested?: boolean
 }
 
 export interface BriefOut {

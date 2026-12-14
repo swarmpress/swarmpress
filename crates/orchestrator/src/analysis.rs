@@ -223,6 +223,7 @@ impl<S: Store, G: Gateway> Orchestrator<S, G> {
                 score,
                 words: 0,
                 qa_defects: 0,
+                changes_requested: false,
                 artifact_sha: None,
             },
         }])
@@ -332,6 +333,7 @@ impl<S: Store, G: Gateway> Orchestrator<S, G> {
                 score: 0,
                 words: 0,
                 qa_defects: 0,
+                changes_requested: false,
                 artifact_sha: None,
             },
         }])
@@ -380,6 +382,7 @@ impl<S: Store, G: Gateway> Orchestrator<S, G> {
                     score: 0,
                     words: 0,
                     qa_defects: 0,
+                    changes_requested: false,
                     artifact_sha: None,
                 },
             }]);
@@ -459,6 +462,7 @@ impl<S: Store, G: Gateway> Orchestrator<S, G> {
                 score: 0,
                 words: 0,
                 qa_defects: 0,
+                changes_requested: false,
                 artifact_sha: None,
             },
         }])

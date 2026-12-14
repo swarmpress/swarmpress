@@ -122,6 +122,23 @@ fn complete(w: &mut World, job_id: u64, score: u8) {
             score,
             words: 950,
             qa_defects: 0,
+            changes_requested: false,
+            artifact_sha: [0xab; 16],
+        },
+    })
+    .expect("job result accepted");
+}
+
+/// A review in which the editor asked for changes, scored `score`.
+fn complete_asking_for_changes(w: &mut World, job_id: u64, score: u8) {
+    w.apply_server(ServerCommand::JobCompleted {
+        job_id,
+        digest: JobDigest {
+            ok: true,
+            score,
+            words: 950,
+            qa_defects: 2,
+            changes_requested: true,
             artifact_sha: [0xab; 16],
         },
     })
@@ -603,6 +620,68 @@ fn a_policy_change_does_not_release_parked_items() {
     assert_eq!(open_tickets(&w, TicketKind::PublishApproval).len(), 1);
 }
 
+#[test]
+fn an_editors_request_for_changes_binds_at_any_score_under_every_policy() {
+    for autonomy in [
+        AutonomyPolicy::ApproveAll,
+        AutonomyPolicy::ApproveMajor,
+        AutonomyPolicy::Autonomous,
+    ] {
+        let case = format!("{autonomy:?}");
+        let mut w = fast(12);
+        set_autonomy(&mut w, autonomy);
+        let (id, draft) = standup_to_draft(&mut w);
+        complete(&mut w, draft.job_id, 0);
+        let review = step_until_job(&mut w, JobKind::Review, 200);
+        complete_asking_for_changes(&mut w, review.job_id, 9);
+        // the review runs out: the writer revises; nothing is published, nobody is asked
+        let next = step_until_job(&mut w, JobKind::Draft, 200);
+        assert_eq!((next.work_item, next.revision), (Some(id), 1), "{case}");
+        let item = &w.plan.items[&id];
+        assert_eq!(item.status, WorkItemStatus::InProgress, "{case}");
+        assert_eq!(item.revision, 1, "{case}");
+        assert_eq!(item.last_score, Some(9), "{case}: the score is kept");
+        assert!(!item.awaiting_approval(), "{case}");
+        assert!(
+            open_tickets(&w, TicketKind::PublishApproval).is_empty(),
+            "{case}"
+        );
+        // the revision is reviewed again, and an approval at the bar passes as before
+        draft_and_review(&mut w, &next, 9);
+        let reqs = run(&mut w, 40);
+        assert_eq!(w.plan.items[&id].status, WorkItemStatus::Approved, "{case}");
+        let published = reqs.iter().any(|r| r.kind == JobKind::Publish);
+        assert_eq!(
+            published,
+            autonomy == AutonomyPolicy::Autonomous,
+            "{case}: {reqs:?}"
+        );
+    }
+}
+
+#[test]
+fn requests_for_changes_at_a_full_score_end_at_the_revision_cap_with_a_ticket() {
+    let mut w = fast(13);
+    set_autonomy(&mut w, AutonomyPolicy::Autonomous);
+    let (id, mut job) = standup_to_draft(&mut w);
+    for rev in 0..=MAX_REVISIONS {
+        assert_eq!((job.kind, job.revision), (JobKind::Draft, rev));
+        complete(&mut w, job.job_id, 0);
+        let review = step_until_job(&mut w, JobKind::Review, 200);
+        complete_asking_for_changes(&mut w, review.job_id, 10);
+        if rev < MAX_REVISIONS {
+            job = step_until_job(&mut w, JobKind::Draft, 200);
+        }
+    }
+    let reqs = run(&mut w, 100);
+    assert!(reqs.is_empty(), "never published: {reqs:?}");
+    let item = &w.plan.items[&id];
+    assert_eq!(item.status, WorkItemStatus::Blocked);
+    assert_eq!(item.revision, MAX_REVISIONS);
+    assert_eq!(item.tickets.len(), 1);
+    assert_eq!(w.tickets[&item.tickets[0]].kind, TicketKind::Escalation);
+}
+
 // ---------------------------------------------------------------------
 // Failures
 // ---------------------------------------------------------------------
@@ -822,6 +901,7 @@ fn a_failed_work_item_job_blocks_with_the_ticket_its_reason_calls_for() {
                     score: 0,
                     words: 1,
                     qa_defects: 0,
+                    changes_requested: false,
                     artifact_sha: [0; 16],
                 },
             })
@@ -875,6 +955,7 @@ fn job_completed_not_ok_still_blocks() {
             score: 0,
             words: 0,
             qa_defects: 0,
+            changes_requested: false,
             artifact_sha: [0; 16],
         },
     })

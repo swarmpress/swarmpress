@@ -341,6 +341,19 @@ pub struct JobDigest {
     pub qa_defects: u16,
     /// First 16 bytes of the artifact's SHA-256.
     pub artifact_sha: [u8; 16],
+    /// Review jobs: the reviewer asked for changes. An editor's "no" binds at any score, so a
+    /// review with it never passes ([`JobDigest::passes_review`]). Commands logged before it
+    /// existed (world format 16 and older) carry none and replay as they did.
+    #[serde(default)]
+    pub changes_requested: bool,
+}
+
+impl JobDigest {
+    /// A review passes at or above the company's quality bar, unless the reviewer asked for
+    /// changes. (`ok: false`, a rejection or a high risk, never gets here: it blocks the item.)
+    pub fn passes_review(&self, bar: u8) -> bool {
+        self.score >= bar && !self.changes_requested
+    }
 }
 
 /// Nightly deterministic audit of the real site.

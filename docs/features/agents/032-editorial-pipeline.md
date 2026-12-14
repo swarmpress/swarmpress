@@ -38,7 +38,7 @@ adrs:
 # Editorial pipeline (orchestrator)
 
 Orchestrator-owned pipeline: standup pitch → brief → draft PR (`drafts/<project>`) → media → editor
-review (≥ 7 approves, max 3 revisions) → QA → merge → deploy webhook → published.
+review (≥ 7 approves unless the editor asks for changes, max 3 revisions) → QA → merge → deploy webhook → published.
 
 Decisions: [ADR-0011](../../adr/0011-orchestrator-owns-state-transitions.md), [ADR-0009](../../adr/0009-site-repo-canonical-github-app.md).
 

@@ -434,7 +434,8 @@ export async function runEval(d: EvalDeps): Promise<EvalResults> {
         r.reason = rv.verdict === 'reject' ? 'the editor rejected it' : 'the editor flagged a high risk'
         break
       }
-      if (rv.score >= d.config.bar) {
+      // An approval at or above the bar; an editor's request for changes binds at any score.
+      if (rv.verdict === 'approve') {
         r.outcome = 'approved'
         break
       }

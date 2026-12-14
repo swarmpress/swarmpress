@@ -1064,6 +1064,7 @@ impl<S: Store, G: Gateway> Orchestrator<S, G> {
                 score: 0,
                 words,
                 qa_defects: 0,
+                changes_requested: false,
                 artifact_sha: Some(pr.head_sha),
             },
         }])
@@ -1934,11 +1935,7 @@ impl<S: Store, G: Gateway> Orchestrator<S, G> {
         art.review = Some(flat.clone());
         self.save_artifact(req, item, &art).await?;
 
-        let verdict = match review.decision {
-            ReviewDecision::Approve if review.score >= self.site.quality_bar => "approve",
-            ReviewDecision::Reject => "reject",
-            _ => "changes",
-        };
+        let verdict = review.decision.verdict(review.score, self.site.quality_bar);
         let mut text = review.notes.clone();
         for i in &flat.issues {
             text.push_str(&format!("\n- {i}"));
@@ -1962,18 +1959,15 @@ impl<S: Store, G: Gateway> Orchestrator<S, G> {
             ProgressState::Done,
             json!({"score": review.score, "verdict": verdict, "issues": review.issues.len()}),
         );
-        // High-risk flags and rejections are reported as not-ok: the sim blocks
-        // the item and opens a ticket for the CEO.
-        let ok = review.high_risk.is_empty() && review.decision != ReviewDecision::Reject;
         Ok(vec![Outcome::JobCompleted {
             job_id: req.job_id,
-            digest: Digest {
-                ok,
-                score: review.score,
+            digest: Digest::of_review(
+                review.decision,
+                !review.high_risk.is_empty(),
+                review.score,
                 words,
-                qa_defects: u16::try_from(review.issues.len()).unwrap_or(u16::MAX),
-                artifact_sha: None,
-            },
+                review.issues.len(),
+            ),
         }])
     }
 }

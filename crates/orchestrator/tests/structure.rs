@@ -703,6 +703,7 @@ mod gate {
                 score: digest.score,
                 words: digest.words,
                 qa_defects: digest.qa_defects,
+                changes_requested: false,
                 artifact_sha: [0; 16],
             },
         })

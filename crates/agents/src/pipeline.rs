@@ -129,6 +129,18 @@ pub enum ReviewDecision {
     Reject,
 }
 
+impl ReviewDecision {
+    /// What a review says, as the thread shows it: an approval counts at or above the bar,
+    /// "needs changes" at any score (an editor's "no" binds), and a rejection is one.
+    pub fn verdict(self, score: u8, bar: u8) -> &'static str {
+        match self {
+            ReviewDecision::Approve if score >= bar => "approve",
+            ReviewDecision::Reject => "reject",
+            ReviewDecision::Approve | ReviewDecision::NeedsChanges => "changes",
+        }
+    }
+}
+
 /// The editor's structured review.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EditorReview {

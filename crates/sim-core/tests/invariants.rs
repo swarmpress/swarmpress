@@ -378,6 +378,7 @@ fn server_command() -> impl Strategy<Value = ServerCommand> {
                 score,
                 words: 800,
                 qa_defects: 0,
+                changes_requested: false,
                 artifact_sha: [7; 16],
             },
         }),

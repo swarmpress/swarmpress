@@ -538,6 +538,7 @@ impl<S: Store, G: Gateway> Orchestrator<S, G> {
                     score: n,
                     words: 0,
                     qa_defects: u16::from(round),
+                    changes_requested: false,
                     artifact_sha: Some(sha),
                 },
             },
@@ -582,6 +583,7 @@ impl<S: Store, G: Gateway> Orchestrator<S, G> {
                 score: 0,
                 words: u32::try_from(plan.items.len()).unwrap_or(u32::MAX),
                 qa_defects: 0,
+                changes_requested: false,
                 artifact_sha: Some(sha),
             },
         }])

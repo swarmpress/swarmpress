@@ -583,3 +583,14 @@ async fn review_step_surfaces_refusals() {
         .unwrap_err();
     assert!(matches!(err, LlmError::Refusal { .. }));
 }
+
+#[test]
+fn a_verdict_approves_at_or_above_the_bar_and_a_request_for_changes_binds_at_any_score() {
+    use ReviewDecision::{Approve, NeedsChanges, Reject};
+    assert_eq!(Approve.verdict(7, 7), "approve");
+    assert_eq!(Approve.verdict(10, 7), "approve");
+    assert_eq!(Approve.verdict(6, 7), "changes");
+    assert_eq!(NeedsChanges.verdict(9, 7), "changes");
+    assert_eq!(NeedsChanges.verdict(10, 7), "changes");
+    assert_eq!(Reject.verdict(10, 7), "reject");
+}

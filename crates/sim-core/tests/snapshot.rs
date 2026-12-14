@@ -61,6 +61,9 @@ const WORLD_FORMATS: &[(u32, u64)] = &[
     // FEAT-116, ADR-0094: site quality as a governed stage (the QA digests in
     // Plan.designs, SiteQuality, JobFailure::QualityGate)
     (16, 0x29f8_ff70_6d80_001f),
+    // FEAT-079, FEAT-032: an editor's "no" binds at any score
+    // (JobDigest.changes_requested)
+    (17, 0x38b2_9eb0_1359_918d),
 ];
 
 /// The golden hash of the current world format.
@@ -244,6 +247,7 @@ fn complete(w: &mut World, job: u64, score: u8) {
             score,
             words: 950,
             qa_defects: 0,
+            changes_requested: false,
             artifact_sha: [0xab; 16],
         },
     })

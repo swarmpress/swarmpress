@@ -143,6 +143,7 @@ fn done(w: &mut World, job: u64) {
             score: 7,
             words: 0,
             qa_defects: 1,
+            changes_requested: false,
             artifact_sha: [3; 16],
         },
     })

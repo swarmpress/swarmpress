@@ -72,7 +72,8 @@ pub const SNAPSHOT_FORMAT: u16 = 1;
 /// - 16: site quality as a governed stage (ADR-0094, FEAT-116): `SiteDesigns.quality` and
 ///   `live_quality` (the QA stage's digests), `ServerCommand::SiteQuality`,
 ///   `JobFailure::QualityGate`.
-pub const WORLD_FORMAT: u32 = 16;
+/// - 17: an editor's "no" binds (FEAT-079, FEAT-032): `JobDigest.changes_requested`.
+pub const WORLD_FORMAT: u32 = 17;
 /// Bytes before the body.
 pub const HEADER_LEN: usize = 42;
 

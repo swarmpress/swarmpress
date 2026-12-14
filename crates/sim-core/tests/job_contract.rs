@@ -93,6 +93,7 @@ fn digest(ok: bool, score: u8) -> JobDigest {
         score,
         words: 950,
         qa_defects: 0,
+        changes_requested: false,
         artifact_sha: [0xab; 16],
     }
 }

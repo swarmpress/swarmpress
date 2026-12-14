@@ -43,6 +43,10 @@ is FEAT-080, T):
   Publish, SendBack, Kill, Defer; default Defer, one game day. A deferred or expired ticket leaves
   the item parked and a fresh one is raised when the clock next crosses 08:30. `ApproveMajor`
   publishes unasked only at score 9 or above with revision 0. `Autonomous` behaves as before.
+- **An editor's "no" binds:** a review digest carries `changes_requested` when the editor asked
+  for changes; such a review revises (and blocks at the revision cap) at any score, under every
+  autonomy policy, so a request for changes never reaches the gate or a publish. Commands logged
+  before world format 17 carry none and replay as they did.
 - **Work in progress:** a project has at most `WIP_LIMIT` (3) open items, parked ones included,
   and a writer at most one item in the writing loop. Both are checked where `MeetingOutcome`
   creates work items, so an absent CEO stops new commissions and loses nothing.
@@ -86,6 +90,11 @@ the server's `DeployFailed` event (G5), the approval preview in the Inbox (U1), 
       (`publish_gate::the_secretary_cannot_answer_under_any_delegation_policy`).
 - [ ] `SendBack` restarts Draft with the revision incremented; `Autonomous` behaves as before;
       `ApproveMajor` asks unless a first draft scores 9 or above.
+- [ ] A review that asks for changes revises at any score under every policy and ends at the
+      revision cap with a ticket
+      (`publish_gate::an_editors_request_for_changes_binds_at_any_score_under_every_policy`,
+      `publish_gate::requests_for_changes_at_a_full_score_end_at_the_revision_cap_with_a_ticket`;
+      the orchestrator's side: `staged::an_editors_request_for_changes_reaches_the_sim_at_any_score`).
 - [ ] A failed or timed-out standup raises `StandupFailed`; `Retry` requests the job again.
 - [ ] `JobFailed` blocks a work item with the ticket its reason calls for.
 - [ ] `DeployFailed` blocks the item and raises a ticket; `Retry` requests Publish again.
