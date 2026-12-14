@@ -12,10 +12,13 @@ env:
   CARGO_TERM_COLOR: always
   WASM_BINDGEN_VERSION: 0.2.100
 
+# Every job runs on ubuntu-24.04, never ubuntu-latest: ubuntu-latest moved to 26.04, where the
+# pinned Playwright (1.56.1) installs no Chromium, and the visual baselines are rendered on this
+# image (visual-baselines.yml). Moving image means a Playwright that supports it and new baselines.
 jobs:
   rust:
     name: Rust (fmt, clippy, nextest)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # The server tests use temp-file / in-memory SQLite (ADR-0039): no services.
     steps:
       - uses: actions/checkout@v4
@@ -39,7 +42,7 @@ jobs:
 
   wasm:
     name: wasm (build, wasm-bindgen-test, size budget)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -156,7 +159,7 @@ jobs:
 
   web:
     name: Web (schema, typecheck, vitest, build, Playwright)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: wasm
     steps:
       - uses: actions/checkout@v4
@@ -235,7 +238,7 @@ jobs:
 
   browser-runtime:
     name: Browser runtime e2e (store engines, central server, orchestrator-wasm)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: wasm
     steps:
       - uses: actions/checkout@v4
@@ -328,7 +331,7 @@ jobs:
 
   sdk:
     name: Extension SDK (sdk, sandbox, swarmpress runner, browser parity)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: wasm
     steps:
       - uses: actions/checkout@v4
@@ -404,7 +407,7 @@ jobs:
   wp-sandbox:
     name: WordPress sandbox (conformance, browser)
     if: ${{ false }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: wasm
     steps:
       - uses: actions/checkout@v4
@@ -481,7 +484,7 @@ jobs:
 
   site-kit:
     name: Site kit + starter theme (kit check, astro build, vitest)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -507,7 +510,7 @@ jobs:
 
   live-theme:
     name: Frozen cinque-terre theme still builds (live site guard)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -531,7 +534,7 @@ jobs:
 
   cockpit:
     name: Cockpit (feature health gate)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: [rust, wasm, web, browser-runtime, sdk, site-kit]
     if: ${{ !cancelled() }}
     steps:
