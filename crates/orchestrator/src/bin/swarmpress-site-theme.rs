@@ -7,7 +7,7 @@
 //!                       [--wordpress URL --repo URL]
 //! swarmpress-site-theme --design FILE|DIR --content DIR --out DIR --rebuild-from THEME_DATA
 //! swarmpress-site-theme … [--revise-from THEME_DATA] [--wordpress URL --repo URL --audit PLAN
-//!                       [--exceptions FILE] [--public-origin URL] [--restart CMD]]
+//!                       [--exceptions FILE] [--public-origin URL] [--restart CMD]] [--no-visual]
 //! ```
 //!
 //! `--revise-from` runs the job on an earlier theme: its templates, parts and labels stand as the
@@ -1390,7 +1390,12 @@ async fn main() {
     );
     // The visual check on a WordPress that has the site (`--wordpress`, `--repo`): the theme on a
     // branch of its own, the design's pages and the site's screenshotted and compared.
-    if let (Some(wp), Some(repo)) = (arg(&args, "--wordpress"), arg(&args, "--repo")) {
+    // `--no-visual`: the QA stage only (a revision of a theme the visual check already compared).
+    if let (Some(wp), Some(repo), false) = (
+        arg(&args, "--wordpress"),
+        arg(&args, "--repo"),
+        args.iter().any(|a| a == "--no-visual"),
+    ) {
         let v = Visual {
             wp: wp.trim_end_matches('/').to_string(),
             repo,

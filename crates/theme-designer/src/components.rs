@@ -427,7 +427,8 @@ const CSS: &str = r#"/* component styles: the design's forms as classes (theme-d
 .wp-site-blocks>*,.wp-site-blocks>main>*,main.wp-block-group>*{margin-block-start:0}
 .ds-wrap>*,.ds-section>*,.ds-band>*,.ds-head>*,.ds-stack>*,.ds-hero>*,.ds-tiles>*,.ds-cards>*,.ds-rows>*,.ds-feature>*,.ds-footer-cols>*,.ds-masthead-row>*,.ds-masthead-end>*,.ds-bar>*,.ds-entries>*,.ds-restaurants>*,.ds-restaurant-text>*,.ds-people>*,.ds-band-row>*,.ds-band-main>*,.ds-hero-main>*,.ds-hero-aside>*,.ds-card-foot>*,.ds-rating>*,.ds-rating-row>*,.ds-footer-brand>*,.ds-footer-col>*,.ds-colophon>*,.ds-page-head>*,.ds-buttons>*,.ds-price-line>*,.ds-tile>*,.ds-card-img>*,.ds-footer-inner>*{margin-block:0}
 .wp-block-post-template>li>*{margin-block:0}
-.ds-wrap .has-global-padding,.ds-wrap.has-global-padding>.has-global-padding{padding-left:0!important;padding-right:0!important}
+/* the wrap is the gutter of the page: the root padding of WordPress is zero inside it (the variable, never the property, so a box with a ground keeps its own padding; site-standard v5, panel-inset) */
+.ds-wrap{--wp--style--root--padding-left:0px;--wp--style--root--padding-right:0px}
 .ds-wrap{max-width:@container@;margin-inline:auto!important;padding-inline:var(--ds-margin)!important;box-sizing:content-box}
 .ds-section{padding-top:var(--ds-section)}
 .ds-band{padding-block:var(--ds-band);margin-top:var(--ds-section)}
@@ -570,7 +571,7 @@ const CSS: &str = r#"/* component styles: the design's forms as classes (theme-d
 .ds-restaurants .wp-block-post-title{font-family:@display@;font-size:48px;font-weight:400;line-height:1;letter-spacing:-0.02em;margin:0}
 .ds-price{font-family:@display@;font-size:30px;line-height:1;letter-spacing:.04em;margin:0;display:flex;gap:0}
 .ds-price>*{margin:0!important}
-.ds-price .ds-price-rest{color:@line@}
+.ds-price .ds-price-rest{color:@muted@}
 .ds-restaurants .ds-restaurant-text>.wp-block-post-excerpt{max-width:60ch;font-size:17px;line-height:1.6;margin:0}
 .ds-know{background:@surface@;padding:16px 20px 20px;display:grid!important;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px}
 .ds-know>*{display:flex;flex-direction:column;gap:4px;margin:0!important}

@@ -61,6 +61,84 @@ pub struct PageFacts {
     pub listings: Vec<Listing>,
     /// Grid rows with a stretch of their width that nothing covers (v3: empty-column).
     pub columns: Vec<ColumnGap>,
+    /// Text and its background, each distinct pair once, with its contrast (v4: contrast).
+    pub contrasts: Vec<Contrast>,
+    /// Long runs of entries stacked in one column (v4: bare-list).
+    pub stacks: Vec<Stack>,
+    /// Boxes with a ground of their own and how close their text comes to their edge (v5:
+    /// panel-inset).
+    pub panels: Vec<Panel>,
+    /// Two inline texts side by side with nothing between them (`Der Zug|Hauptzugang`), as
+    /// `parent: "end|start"` (v5: glued-text).
+    pub glued: Vec<String>,
+    /// Runs of entries whose title comes below their own text (v5: entry-order).
+    pub orders: Vec<Order>,
+    /// The words of the page's own content (`.wp-block-post-content`), when it has one (v5:
+    /// empty-body).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub body_words: Option<u32>,
+    /// Stacked entries ruled off by lines of different lengths (v5: ragged-rules).
+    pub ragged: Vec<Ragged>,
+    /// Groups showing a range as two values, its minimum and its maximum (v5: split-range).
+    pub ranges: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Panel {
+    pub label: String,
+    pub w: u32,
+    pub h: u32,
+    /// The least distance from the box's left or right edge to its text, px.
+    pub inset: u32,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Order {
+    /// The entries' container.
+    pub label: String,
+    pub items: u32,
+    /// Entries whose first heading sits below a text of theirs (an excerpt, a description).
+    pub late: u32,
+    /// In the page's authored content (the importer's markup) rather than a template's.
+    pub authored: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Ragged {
+    pub label: String,
+    pub items: u32,
+    /// The shortest and the longest rule, px.
+    pub min: u32,
+    pub max: u32,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Contrast {
+    pub label: String,
+    /// The text's colour and the background's, `#rrggbb`.
+    pub fg: String,
+    pub bg: String,
+    /// The contrast ratio × 100 (WCAG 2), as the browser's colours give it.
+    pub ratio_x100: u32,
+    /// Large text (24 px, or 18.66 px bold).
+    pub large: bool,
+    pub authored: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Stack {
+    pub label: String,
+    /// Entries stacked one under the other.
+    pub items: u32,
+    /// The container's width, px.
+    pub w: u32,
+    /// The widest entry's text, px.
+    pub text_w: u32,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -146,6 +224,12 @@ pub struct Heading {
     pub authored: bool,
     /// The page's own title block (`post-title`, `query-title`).
     pub title_block: bool,
+    /// In a listing's entries (`post-template`).
+    pub listing: bool,
+    /// The place of the listed entry it titles (`sp_place-{slug}`), if any.
+    pub place: String,
+    /// In a collection the content embeds (`ct-collection`).
+    pub embed: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -179,6 +263,8 @@ pub struct Frame {
     /// Characters of text in it.
     pub text: u32,
     pub authored: bool,
+    /// How tall its content is (its children's extent), px; 0: it has none.
+    pub content_h: u32,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

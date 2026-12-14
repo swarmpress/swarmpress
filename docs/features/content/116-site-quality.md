@@ -37,14 +37,26 @@ release that does not pass, and findings go by class to the role that repairs th
   failing fixture (`tests/fixtures/failing.json` over `clean.json`) and a mutation, each breaks exactly
   its rule, and without the rule in the standard the fixture passes; the same facts give the same
   report bytes.
-- **Versions** (`standard/v1.json`, `v2.json`, `v3.json`; each lists its `changes`; reports name
-  theirs): v2 refined two v1 rules (a chip row is no picture frame; the page's own title block is
+- **Versions** (`standard/v1.json` to `v5.json`; each lists its `changes`; reports name theirs):
+  v2 refined two v1 rules (a chip row is no picture frame; the page's own title block is
   its own h1). v3 added the classes the coordinator found on a passing preview: `empty-column` (a
   grid row with a quarter of its width covered by nothing), `transliteration` (German, French and
   Italian in their own letters), `unlabelled-value` (a value line says its name), `empty-fact` (no
   empty fact cell), `listing-place` (a listing titled for a place lists only its entries), and
   `english-label` over chips (a label a page in another language shows exactly as its English
-  page, naming no place; the content's own labels go to the editor).
+  page, naming no place; the content's own labels go to the editor). v4 added what a review of
+  every page type's screenshots at both widths found on a preview that passed v3: `contrast` (WCAG
+  AA as rendered, at a fixed noon), `bare-list` (a long run of entries in one column of a wide
+  page), `duplicate-entries` (by cause: an embedded collection repeating the listing is the
+  platform's, a listing or content showing entries under one title the editor's; entries of two
+  places may share a name; editors' picks may repeat the listing) and `untranslated` (a page whose
+  paragraphs are its English page's). v5, the current standard, added `panel-inset` (a box with a
+  ground of its own keeps its text 16 px off its edges), `glued-text` (two texts side by side have
+  something between them), `entry-order` (an entry opens with its title), `empty-body` (a story's
+  page shows its text), `ragged-rules` (entries ruled off by lines have lines of one length) and
+  `split-range` (a range is one value, never its ends under labels of their own); and
+  `duplicate-entries` no longer counts the full collection under the entries a listing features
+  (dropping it removed content the live site shows from 12 pages).
 - **The collector** (`apps/game/e2e/page-audit.mts`): every HTML page of an export at 1280 and 390 px,
   scrolled, observed (no rule in it), remote pictures checked once; writes `facts.jsonl`, optional
   screenshots of one page per page type, then runs the judge.

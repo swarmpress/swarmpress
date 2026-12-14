@@ -28,6 +28,16 @@ pub const EVALUATED: &[&str] = &[
     "unlabelled-value",
     "empty-fact",
     "listing-place",
+    "contrast",
+    "bare-list",
+    "duplicate-entries",
+    "untranslated",
+    "panel-inset",
+    "glued-text",
+    "entry-order",
+    "empty-body",
+    "ragged-rules",
+    "split-range",
     "h1-count",
     "h1-own",
     "heading-order",
@@ -353,6 +363,35 @@ pub fn evaluate(std: &Standard, site: &SiteFacts, pages: &[PageFacts]) -> Vec<Fi
             if en.path == f.path {
                 continue;
             }
+            // A fact's value its English page shows identically (`30-45 minutes`): the
+            // content's, left in English.
+            let english_values: BTreeSet<String> =
+                en.cells.iter().map(|c| norm(&c.value)).collect();
+            let mut seen_values = BTreeSet::new();
+            for c in &f.cells {
+                let v = norm(&c.value);
+                let folded = fold(&v);
+                if v.is_empty()
+                    || !english_values.contains(&v)
+                    || !v
+                        .split_whitespace()
+                        .any(|w| w.chars().filter(|c| c.is_alphabetic()).count() > 2)
+                    || places.iter().any(|p| folded.contains(p.as_str()))
+                    || same_in(&f.lang, &v)
+                    || !seen_values.insert(v.clone())
+                {
+                    continue;
+                }
+                cx.add(
+                    &r,
+                    f,
+                    true,
+                    format!(
+                        "\"{v}\" under \"{}\" (its English page shows it so)",
+                        norm(&c.label)
+                    ),
+                );
+            }
             let english: BTreeSet<String> = en.chips.iter().map(|c| norm(&c.text)).collect();
             let mut seen = BTreeSet::new();
             for c in &f.chips {
@@ -372,6 +411,58 @@ pub fn evaluate(std: &Standard, site: &SiteFacts, pages: &[PageFacts]) -> Vec<Fi
                     f,
                     c.authored,
                     format!("\"{t}\" on {} (its English page shows it so)", c.label),
+                );
+            }
+        }
+    }
+    // v4: a page in another language whose paragraphs are its English page's word for word.
+    if let Some(r) = cx.rule("untranslated") {
+        let by_path: BTreeMap<String, &PageFacts> = tops
+            .iter()
+            .map(|f| (f.path.trim_end_matches('/').to_string(), *f))
+            .collect();
+        let min_chars = usize::try_from(r.param("min_chars")).unwrap_or(40);
+        let min_n = usize::try_from(r.param("min_paragraphs")).unwrap_or(3);
+        let share = r.param("max_share_permille");
+        for f in tops.iter().filter(|f| !f.lang.is_empty() && f.lang != "en") {
+            let Some(en) = f
+                .head
+                .alternates
+                .iter()
+                .find(|a| a.lang == "en")
+                .and_then(|a| {
+                    site.own_path(&f.path, &a.href)
+                        .and_then(|p| by_path.get(p.trim_end_matches('/')).copied())
+                })
+            else {
+                continue;
+            };
+            if en.path == f.path {
+                continue;
+            }
+            let english: BTreeSet<String> = en.paragraphs.iter().map(|p| norm(&p.text)).collect();
+            let own: Vec<String> = f
+                .paragraphs
+                .iter()
+                .filter(|p| p.authored && p.text.chars().count() >= min_chars)
+                .map(|p| norm(&p.text))
+                .collect();
+            if own.len() < min_n {
+                continue;
+            }
+            let same = own.iter().filter(|p| english.contains(*p)).count();
+            if i64::try_from(same * 1000).unwrap_or(i64::MAX)
+                >= share * i64::try_from(own.len()).unwrap_or(1)
+            {
+                cx.add(
+                    &r,
+                    f,
+                    true,
+                    format!(
+                        "{same} of its {} paragraphs are its English page's ({}) word for word",
+                        own.len(),
+                        en.path
+                    ),
                 );
             }
         }
@@ -411,6 +502,12 @@ fn page_rule(cx: &mut Ctx<'_>, r: &Rule, f: &PageFacts) {
                 let area = i64::from(fr.w) * i64::from(fr.h);
                 // v2: a box is a frame only with both sides of `min_side_px` (0 in v1: any).
                 if i64::from(fr.w.min(fr.h)) < r.param("min_side_px") {
+                    continue;
+                }
+                // v4: a box as tall as its content (a chip that wraps) holds no empty picture
+                // space.
+                let gap = r.param("min_empty_px");
+                if gap > 0 && fr.content_h > 0 && i64::from(fr.h) < i64::from(fr.content_h) + gap {
                     continue;
                 }
                 if area >= min_area
@@ -767,6 +864,198 @@ fn page_rule(cx: &mut Ctx<'_>, r: &Rule, f: &PageFacts) {
                         ),
                     );
                 }
+            }
+        }
+        "contrast" => {
+            let mut seen = BTreeSet::new();
+            for c in &f.contrasts {
+                let min = if c.large {
+                    r.param("min_large_x100")
+                } else {
+                    r.param("min_x100")
+                };
+                if i64::from(c.ratio_x100) < min && seen.insert((c.fg.clone(), c.bg.clone())) {
+                    cx.add(
+                        r,
+                        f,
+                        c.authored,
+                        format!(
+                            "{} {} on {}: {}.{:02}:1 (AA asks {}.{:02}:1)",
+                            c.label,
+                            c.fg,
+                            c.bg,
+                            c.ratio_x100 / 100,
+                            c.ratio_x100 % 100,
+                            min / 100,
+                            min % 100
+                        ),
+                    );
+                }
+            }
+        }
+        "bare-list" => {
+            for st in &f.stacks {
+                if i64::from(st.items) >= r.param("min_items")
+                    && i64::from(st.w) >= r.param("min_width_px")
+                    && i64::from(st.text_w) * 1000 < r.param("max_text_permille") * i64::from(st.w)
+                {
+                    cx.add(
+                        r,
+                        f,
+                        false,
+                        format!(
+                            "{}: {} entries in one column, their text at most {} of its {} px",
+                            st.label, st.items, st.text_w, st.w
+                        ),
+                    );
+                }
+            }
+        }
+        "duplicate-entries" => {
+            let min_chars = usize::try_from(r.param("min_chars")).unwrap_or(6);
+            let mut by: BTreeMap<String, Vec<&crate::facts::Heading>> = BTreeMap::new();
+            for h in f.headings.iter().filter(|h| !h.chrome && h.level >= 2) {
+                let t = norm(&h.text);
+                if t.chars().count() >= min_chars {
+                    by.entry(t).or_default().push(h);
+                }
+            }
+            // Each repeated title by what repeats it.
+            let mut groups: BTreeMap<Route, Vec<String>> = BTreeMap::new();
+            for (t, v) in by.iter().filter(|(_, v)| v.len() > 1) {
+                let listed: Vec<&&crate::facts::Heading> = v.iter().filter(|h| h.listing).collect();
+                let content: Vec<&&crate::facts::Heading> =
+                    v.iter().filter(|h| !h.listing).collect();
+                let route = if content.is_empty() {
+                    // Entries of different places may share a name (two churches of one saint).
+                    let places: BTreeSet<&str> = listed.iter().map(|h| h.place.as_str()).collect();
+                    if places.len() == listed.len() && listed.len() > 1 && !places.contains("") {
+                        continue;
+                    }
+                    Route::Editor
+                } else if listed.is_empty() {
+                    Route::Editor
+                } else if content.iter().any(|h| h.embed) && r.param("full_collection") == 0 {
+                    // The content's embedded collection repeating the listing (v4; from v5 the
+                    // full collection under the entries a listing features is the live site's
+                    // form, like the editors' picks above a listing).
+                    Route::Platform
+                } else {
+                    // The editors' picks featured above the full listing.
+                    continue;
+                };
+                groups
+                    .entry(route)
+                    .or_default()
+                    .push(format!("\"{t}\" ×{}", v.len()));
+            }
+            for (route, titles) in groups {
+                let why = if route == Route::Platform {
+                    "the page's content repeats its listing"
+                } else {
+                    "the page shows entries under one title twice"
+                };
+                cx.out.push(Finding {
+                    rule: r.id.clone(),
+                    page: f.path.clone(),
+                    page_type: f.page_type.clone(),
+                    width: f.width,
+                    detail: cut(&format!(
+                        "{why}: {} titles repeated ({})",
+                        titles.len(),
+                        titles
+                            .iter()
+                            .take(3)
+                            .cloned()
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    )),
+                    dimension: r.dimension,
+                    route,
+                    authored: route.is_content(),
+                    exception: None,
+                });
+            }
+        }
+        "panel-inset" => {
+            let min = r.param("min_inset_px");
+            for p in &f.panels {
+                if i64::from(p.inset) < min {
+                    cx.add(
+                        r,
+                        f,
+                        false,
+                        format!(
+                            "{}: its text {} px from its edge ({}×{} px)",
+                            p.label, p.inset, p.w, p.h
+                        ),
+                    );
+                }
+            }
+        }
+        "glued-text" => {
+            for g in &f.glued {
+                cx.add(
+                    r,
+                    f,
+                    false,
+                    format!("two texts with nothing between them: {g}"),
+                );
+            }
+        }
+        "entry-order" => {
+            for o in &f.orders {
+                if i64::from(o.late) >= r.param("min_late") && o.late * 2 >= o.items {
+                    cx.add(
+                        r,
+                        f,
+                        o.authored,
+                        format!(
+                            "{}: in {} of its {} entries the title comes below the entry's own text",
+                            o.label, o.late, o.items
+                        ),
+                    );
+                }
+            }
+        }
+        "empty-body" => {
+            if let Some(n) = f.body_words {
+                if f.page_type.starts_with("single") && i64::from(n) < r.param("min_words") {
+                    cx.add(
+                        r,
+                        f,
+                        false,
+                        format!("the story's own text has {n} words: its body is missing"),
+                    );
+                }
+            }
+        }
+        "ragged-rules" => {
+            for g in &f.ragged {
+                let d = i64::from(g.max.saturating_sub(g.min));
+                if d >= r.param("min_diff_px")
+                    && d * 1000 >= r.param("min_diff_permille") * i64::from(g.max)
+                {
+                    cx.add(
+                        r,
+                        f,
+                        false,
+                        format!(
+                            "{}: {} entries ruled off by lines from {} to {} px",
+                            g.label, g.items, g.min, g.max
+                        ),
+                    );
+                }
+            }
+        }
+        "split-range" => {
+            for g in &f.ranges {
+                cx.add(
+                    r,
+                    f,
+                    false,
+                    format!("{g}: a range shown as its two ends, each with its own label"),
+                );
             }
         }
         "h1-count" => {

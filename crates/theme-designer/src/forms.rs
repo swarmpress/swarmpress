@@ -595,8 +595,24 @@ header.wp-block-template-part:has(.ds-masthead.ds-hidden){transform:translateY(-
 /* a page whose content opens with its own hero has that hero as its header and its h1 */
 main:has(.wp-block-post-content>.ct-own-hero:first-child) .ds-page-head .wp-block-post-title{display:none}
 /* a long word breaks rather than widening a phone's page; a table scrolls inside its box */
-:is(h1,h2,h3,h4,h5,h6,p,li,summary,.wp-block-post-title,.wp-block-heading,.ds-chip){overflow-wrap:break-word;hyphens:auto;min-width:0}
+:is(h1,h2,h3,h4,h5,h6,p,li,summary,.wp-block-post-title,.wp-block-heading,.ds-chip){overflow-wrap:anywhere;min-width:0}
+@media (max-width:@small@){:is(p,li,summary){hyphens:auto}}
 .wp-block-table{overflow-x:auto;max-width:100%}
+/* an eyebrow on a tinted ground leans towards the text colour of the ground, enough for AA (site-standard v4, contrast) */
+.has-background .ds-eyebrow{color:color-mix(in srgb,@accent@ 76%,currentColor)!important}
+/* the name of a way to arrive and its note are lines of their own wherever the mode table is shown (site-standard v5, glued-text) */
+.ct-mode-row>summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;cursor:pointer}
+.ct-mode-row>summary>.ct-mode-name{font-weight:600}
+.ct-mode-row>summary>.ct-mode-note{color:@muted@}
+/* a collection the content embeds is a grid of entries, never a long column of names */
+.ct-collection{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:24px 32px;margin-block:32px}
+.ct-collection>.ct-collection-item.ct-collection-item{border-top:1px solid @ink@;padding-top:14px;margin:0!important;max-width:none!important}
+.ct-collection>.ct-collection-item:only-child{grid-column:1 / -1}
+.ct-collection>.ct-collection-item>.wp-block-heading{font-size:22px;line-height:1.15;margin:0 0 6px}
+/* the facts of a page in the label and value form of the design: the name small above its value */
+.ct-meta-group{min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px 24px;border-top:1px solid @line@;padding-top:14px;margin-block:18px}
+.ct-meta{margin:0;display:flex;flex-direction:column;gap:4px;font-size:15px}
+.ct-meta .ct-meta-key{font-family:@mono@;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:@muted@}
 /* a fact the entry has no value for is left out, never an empty cell */
 .ds-facts>*:not(:has(>p:not(.ds-label):not(:empty))),.ds-know>*:not(:has(>p:not(.ds-label):not(:empty))){display:none!important}
 /* a story's text at its measure (64ch at body-l), its section heads at the type sheet's h2 */
@@ -605,7 +621,8 @@ main:has(.wp-block-post-content>.ct-own-hero:first-child) .ds-page-head .wp-bloc
 .wp-block-post-content.ds-prose-article h3,.wp-block-post-content.ds-prose-wide h3{font-family:@display@;font-size:@h3-size@;font-weight:400;line-height:1.15}
 @media (min-width:@md@){.ds-article .wp-block-post-content{grid-template-columns:minmax(0,760px) minmax(220px,280px)!important;justify-content:space-between}}
 /* the page's own content on the grid's left, at its measure (the design is set flush left) */
-.wp-block-post-content.ds-prose-wide>*,.wp-block-post-content.ds-prose-article>*,.wp-block-post-content .is-layout-constrained>*{margin-left:0!important;margin-right:auto!important}
+/* (margin-right 0, not auto: an item of a column of entries keeps the width of the column, its rule one length; site-standard v5, ragged-rules) */
+.wp-block-post-content.ds-prose-wide>*,.wp-block-post-content.ds-prose-article>*,.wp-block-post-content .is-layout-constrained>*{margin-left:0!important;margin-right:0!important}
 .wp-block-post-content.ds-prose-wide>*{max-width:min(100%,1100px)}
 .wp-block-post-content p{max-width:68ch}
 .ds-nav-dots .wp-block-navigation__responsive-container.is-menu-open{background:@paper@!important;color:@ink@!important;padding:0!important;animation:ds-sheet var(--ds-dur-base) var(--ds-ease-swell)}
@@ -690,7 +707,7 @@ html:not(.ds-js) .ds-search{display:none}
 .ds-ticker-values{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:16px;margin:0}
 .ds-ticker-values>*{display:flex;flex-direction:column;gap:4px;margin:0}
 .ds-ticker .ds-count{white-space:nowrap;font-family:@display@;font-size:clamp(30px,1.6vw + 14px,44px);line-height:1;font-variant-numeric:tabular-nums}
-.ds-ticker .ds-meta{color:color-mix(in srgb,@dark-text@ 62%,transparent);font-size:11px;text-transform:uppercase}
+:is(.ds-ticker,.sp-essentials) .ds-meta{color:color-mix(in srgb,@dark-text@ 78%,transparent);font-size:11px;text-transform:uppercase}
 .ds-ticker-source{font-family:@mono@;font-size:11px;opacity:.7;margin:0}
 .ds-ticker-source a{color:inherit}
 /* 7.4 the week ahead (filled at export) */

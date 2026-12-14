@@ -1427,3 +1427,67 @@ fn a_value_says_its_name_a_link_its_words_and_no_identifier_shows() {
     );
     assert!(!h.contains(">/en/"), "no address as text: {h}");
 }
+
+#[test]
+fn v5_a_story_card_opens_with_its_title_and_a_range_is_one_value() {
+    let mut notes = markup::Notes::default();
+    let index = json!({"type": "blog-index", "stories": [{
+        "author": "Giulia Rossi", "date": "Oct 15, 2023",
+        "excerpt": {"en": "From the sandy shores of Monterosso to the hidden coves of Riomaggiore."},
+        "title": {"en": "The Best Beaches"}, "slug": "best-beaches", "readTime": "8 min read"
+    }]});
+    let h = markup::block(&index, "en", &mut notes);
+    let title = h.find("The Best Beaches</a>").expect("the linked title");
+    for later in [">Giulia Rossi<", ">From the sandy shores", ">8 min read<"] {
+        assert!(
+            h.find(later).is_some_and(|i| i > title),
+            "{later} after the title: {h}"
+        );
+    }
+    let hotel = json!({"type": "hotel-list", "items": [{"name": "Maduneta",
+        "price_range": {"max": 160, "min": 85, "season": "per night", "currency": "EUR"},
+        "linkDensity": {"min": 1, "max": 5}}]});
+    let h = markup::block(&hotel, "en", &mut notes);
+    assert!(
+        h.contains("<span class=\"ct-meta-key\">Price range</span> 85–160 EUR · per night"),
+        "{h}"
+    );
+    assert!(!h.contains(">Max<") && !h.contains("ct-max"), "{h}");
+}
+
+#[test]
+fn v5_a_story_given_as_typed_blocks_shows_its_text_and_key_points() {
+    use crate::plan::plan_with_theme;
+    let mut s = site();
+    s.pages.insert(
+        "blog/gelato.json".into(),
+        json!({"slug": {"en": "/en/blog/gelato", "de": "/de/blog/eis"},
+               "page_type": "blog-article", "title": {"en": "Gelato"}, "body": [
+            {"type": "blog-article", "title": {"en": "Gelato", "de": "Eis"}, "author": {"name": "Marco Bianchi"},
+             "category": {"en": "Food", "de": "Kulinarik"},
+             "content": [
+                {"type": "lead", "text": {"en": "The best gelato hides in plain sight.", "de": "Das beste Eis versteckt sich."}},
+                {"type": "heading", "level": 2, "text": {"en": "1. Centrale", "de": "1. Centrale"}},
+                {"type": "paragraph", "text": {"en": "Lemon from the terraces.", "de": "Zitrone von den Terrassen."}},
+                {"type": "quote", "text": {"en": "Taste the place.", "de": "Schmecken Sie den Ort."}},
+                {"type": "heading", "level": 2, "text": {"en": "2. Porticciolo", "de": "2. Porticciolo"}},
+                {"type": "tip-list", "items": [{"title": {"en": "The spatula test", "de": "Der Spachtel-Test"}, "text": {"en": "Watch the scoop.", "de": "Achten Sie auf den Spachtel."}}]}
+             ],
+             "sidebar": {"keyTakeaways": {"en": ["Look for natural colours."], "de": ["Achten Sie auf natürliche Farben."]}}}
+        ]}),
+    );
+    let p = plan_with_theme(&s, crate::compose::Options::default(), Some(theme_data()));
+    let de = doc_at(&p, "/de/blog/eis/");
+    for part in [
+        ">Das beste Eis versteckt sich.</p>",
+        ">1. Centrale</h2>",
+        ">Zitrone von den Terrassen.</p>",
+        "Schmecken Sie den Ort.",
+        ">Der Spachtel-Test<",
+        ">Achten Sie auf natürliche Farben.<",
+        ">Marco Bianchi</p>",
+    ] {
+        assert!(de.content.contains(part), "{part} in {}", de.content);
+    }
+    assert!(de.content.contains("ct-contents"), "{}", de.content);
+}

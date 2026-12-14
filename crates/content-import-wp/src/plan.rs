@@ -520,6 +520,8 @@ pub fn doc(site: &Site, r: &Route, notes: &mut Notes, opts: compose::Options) ->
             content.push_str(f);
         }
     }
+    // The source's embedded collections (the full collection, also under a listing page's
+    // featured entries: the live site shows both, site-standard v5).
     content.push_str(&collections(site, &blocks, r, lang));
     if opts.design {
         content = crate::design::facts(&content);

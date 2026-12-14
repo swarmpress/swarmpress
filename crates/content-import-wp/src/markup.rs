@@ -230,6 +230,7 @@ fn fields(o: &Map<String, Value>, lang: &str, level: u8) -> String {
     } else {
         level - 1
     };
+    let mut facts = String::new();
     // A quote's author travels with the quote.
     let author = o.get("author").and_then(|a| localized(a, lang));
     let has_quote = o.get("quote").is_some_and(|q| localized(q, lang).is_some());
@@ -257,18 +258,26 @@ fn fields(o: &Map<String, Value>, lang: &str, level: u8) -> String {
     // An object's title is its heading: it stands before everything else of it (the fields come
     // in key order, and a section's items must not come before its title).
     let mut lead: Option<&str> = None;
-    if story_link.is_none() {
-        if let Some(k) = ["title", "heading", "headline", "name"]
-            .into_iter()
-            .find(|k| {
-                o.get(*k)
-                    .and_then(|t| localized(t, lang))
-                    .is_some_and(|t| !t.trim().is_empty())
-            })
-        {
-            out.push_str(&value(k, &o[k], lang, level));
-            lead = Some(k);
+    // A story's linked title leads its card too: its byline, date and excerpt follow it
+    // (site-standard v5, entry-order).
+    if let Some(href) = &story_link {
+        if let Some(t) = o.get("title").and_then(|t| localized(t, lang)) {
+            out.push_str(&heading(
+                &format!("<a href=\"{}\">{}</a>", attr(href), inline(t)),
+                level,
+            ));
+            lead = Some("title");
         }
+    } else if let Some(k) = ["title", "heading", "headline", "name"]
+        .into_iter()
+        .find(|k| {
+            o.get(*k)
+                .and_then(|t| localized(t, lang))
+                .is_some_and(|t| !t.trim().is_empty())
+        })
+    {
+        out.push_str(&value(k, &o[k], lang, level));
+        lead = Some(k);
     }
     for (key, v) in o {
         let k = key.as_str();
@@ -286,15 +295,6 @@ fn fields(o: &Map<String, Value>, lang: &str, level: u8) -> String {
         ) {
             out.push_str(&interleaved(items, interludes, lang, nested));
             continue;
-        }
-        if let (Some(href), "title") = (&story_link, k) {
-            if let Some(t) = localized(v, lang) {
-                out.push_str(&heading(
-                    &format!("<a href=\"{}\">{}</a>", attr(href), inline(t)),
-                    level,
-                ));
-                continue;
-            }
         }
         if SKIP.contains(&k)
             || k.starts_with('_')
@@ -365,7 +365,16 @@ fn fields(o: &Map<String, Value>, lang: &str, level: u8) -> String {
         } else {
             level
         };
-        out.push_str(&value(k, v, lang, at));
+        let rendered = value(k, v, lang, at);
+        // A fact (a name and its value) joins the object's facts, shown together at its end.
+        if rendered.starts_with("<!-- wp:paragraph {\"className\":\"ct-meta ") {
+            facts.push_str(&rendered);
+        } else {
+            out.push_str(&rendered);
+        }
+    }
+    if !facts.is_empty() {
+        out.push_str(&group("ct-meta-group", &facts));
     }
     out
 }
@@ -410,6 +419,11 @@ fn value(key: &str, v: &Value, lang: &str, level: u8) -> String {
                 .map(|s| text_field(key, s, lang, level))
                 .unwrap_or_default(),
         },
+        // A range (`{min, max, currency}`) is one value under its own name (site-standard v5,
+        // split-range), never its two ends under labels of their own.
+        Value::Object(o) if range_text(o, lang).is_some() => {
+            meta_line(key, &range_text(o, lang).unwrap_or_default())
+        }
         Value::Object(o) => {
             let inner = fields(o, lang, (level + 1).min(6));
             if inner.is_empty() {
@@ -422,6 +436,57 @@ fn value(key: &str, v: &Value, lang: &str, level: u8) -> String {
         Value::Number(n) => meta_line(key, &n.to_string()),
         Value::Bool(_) | Value::Null => String::new(),
     }
+}
+
+/// A range's words: `85–155 EUR · per night` for `{min: 85, max: 155, currency: "EUR", season:
+/// "per night"}`; `None` unless the object holds a numeric `min` and `max` and nothing but short
+/// words besides.
+fn range_text(o: &Map<String, Value>, lang: &str) -> Option<String> {
+    let num = |k: &str| match o.get(k)? {
+        Value::Number(n) => Some(n.to_string()),
+        Value::String(s) if !s.is_empty() && s.chars().all(|c| c.is_ascii_digit() || c == '.') => {
+            Some(s.clone())
+        }
+        _ => None,
+    };
+    let (min, max) = (num("min")?, num("max")?);
+    let mut words: Vec<String> = Vec::new();
+    for (k, v) in o {
+        if matches!(k.as_str(), "min" | "max") {
+            continue;
+        }
+        let w = match v {
+            Value::String(_) | Value::Object(_) => localized(v, lang)?.trim().to_string(),
+            Value::Null => continue,
+            _ => return None,
+        };
+        if w.chars().count() > 24 {
+            return None;
+        }
+        if !w.is_empty() {
+            words.push(w);
+        }
+    }
+    let unit = o
+        .get("currency")
+        .or(o.get("unit"))
+        .and_then(|u| localized(u, lang))
+        .map(str::trim)
+        .filter(|u| !u.is_empty());
+    let mut text = if min == max {
+        min
+    } else {
+        format!("{min}–{max}")
+    };
+    if let Some(u) = unit {
+        text.push(' ');
+        text.push_str(u);
+    }
+    for w in words.iter().filter(|w| Some(w.as_str()) != unit) {
+        text.push_str(" · ");
+        text.push_str(w);
+    }
+    Some(text)
 }
 
 /// `food_wine` → `Food wine`: a label field's value that is a slug, as words (ADR-0094's raw-slug

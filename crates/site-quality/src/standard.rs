@@ -9,8 +9,12 @@ use sha2::{Digest as _, Sha256};
 pub const V1_JSON: &str = include_str!("../standard/v1.json");
 /// `site-standard v2`.
 pub const V2_JSON: &str = include_str!("../standard/v2.json");
-/// `site-standard v3`: the current standard (its `changes` say what moved from v2).
+/// `site-standard v3`.
 pub const V3_JSON: &str = include_str!("../standard/v3.json");
+/// `site-standard v4`.
+pub const V4_JSON: &str = include_str!("../standard/v4.json");
+/// `site-standard v5`: the current standard (its `changes` say what moved from v4).
+pub const V5_JSON: &str = include_str!("../standard/v5.json");
 
 /// What a rule is about; scores are given per dimension.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -180,8 +184,16 @@ pub struct StandardRef {
 }
 
 impl Standard {
-    /// The current standard (v3).
+    /// The current standard (v5).
     pub fn current() -> Standard {
+        Standard::parse_shipped(V5_JSON)
+    }
+
+    pub fn v4() -> Standard {
+        Standard::parse_shipped(V4_JSON)
+    }
+
+    pub fn v3() -> Standard {
         Standard::parse_shipped(V3_JSON)
     }
 

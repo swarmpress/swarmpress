@@ -279,7 +279,7 @@
       "kind": "deterministic",
       "route": "web-designer",
       "applies": "widest",
-      "summary": "On a page in another language none of the design's words is left in English: the label table's words, and labels (chips, a card's kind) its English version shows identically and that name no place.",
+      "summary": "On a page in another language none of the design's words is left in English: the label table's words, and labels (chips, a card's kind) or fact values its English version shows identically and that name no place; the content's own go to the editor.",
       "params": {
         "chips": 1
       },
@@ -516,6 +516,6 @@
     "unlabelled-value (new): a line of the content that holds one value (Low to moderate, Active / Immersive) says what it is: the design's label and value",
     "empty-fact (new): a fact cell with a label and no value is left out, never shown empty",
     "listing-place (new): a listing whose heading names a place lists only that place's entries",
-    "english-label: a label (a chip, a card's kind) on a page in another language that its English version shows identically, and that names no place, is a design word left in English"
+    "english-label: a label (a chip, a card's kind) or a fact's value on a page in another language that its English version shows identically, and that names no place, is a word left in English (the content's go to the editor)"
   ]
 }

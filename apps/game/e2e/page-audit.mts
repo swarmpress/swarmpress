@@ -136,6 +136,9 @@ const observe = (input: { width: number }) => {
     chrome: chrome(h),
     authored: authored(h),
     title_block: h.matches('.wp-block-post-title, .wp-block-query-title'),
+    listing: !!h.closest('.wp-block-post-template'),
+    place: [...(h.closest('li')?.classList ?? [])].find((c) => c.startsWith('sp_place-'))?.slice(9) ?? '',
+    embed: !!h.closest('.ct-collection'),
   }))
   // the authored hero
   let hero
@@ -169,6 +172,7 @@ const observe = (input: { width: number }) => {
         background: !!bg && bg !== 'none',
         text: (f.textContent ?? '').replace(/\s+/g, ' ').trim().length,
         authored: authored(f),
+        content_h: Math.round(Math.max(0, ...[...f.children].filter(visible).map((k) => k.getBoundingClientRect().bottom - r.top))),
       }
     })
   // pictures
@@ -290,7 +294,7 @@ const observe = (input: { width: number }) => {
   }
   // v3: paragraphs of a page in another language (its letters)
   const paragraphs: { text: string; authored: boolean }[] = []
-  if (lang !== 'en') {
+  {
     const TEXTS = 'p, h1, h2, h3, h4, h5, h6, li, summary, figcaption, blockquote, .ds-featured-title, .ds-panel-line, .ds-panel-name'
     for (const e of document.body.querySelectorAll(TEXTS)) {
       // The innermost text only (a menu's item holds its panel's texts).
@@ -376,7 +380,172 @@ const observe = (input: { width: number }) => {
       if (best >= 0.15 * r.width) columns.push({ label: label(g), w: Math.round(r.width), h: Math.round(r.height), empty: Math.round(best), at: where })
     }
   }
-  return { lang, page_type, head, headings, hero, frames, images, links, assets, scroll_width, wide, blocks, chips, texts, paragraphs, values, cells, listings, columns }
+  // v4: text and its background (distinct pairs, those under 7:1), text over a picture left out
+  const hex = (c: string) => {
+    const m = c.match(/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/)
+    return m ? { r: +m[1], g: +m[2], b: +m[3], a: m[4] === undefined ? 1 : +m[4] } : null
+  }
+  const lum = (c: { r: number; g: number; b: number }) =>
+    [c.r, c.g, c.b].map((v) => {
+      const x = v / 255
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4
+    }).reduce((acc, v, i) => acc + v * [0.2126, 0.7152, 0.0722][i], 0)
+  const toHex = (c: { r: number; g: number; b: number }) => '#' + [c.r, c.g, c.b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')
+  const contrasts: unknown[] = []
+  const pairs = new Set<string>()
+  for (const e of document.body.querySelectorAll('*')) {
+    if (contrasts.length >= 60) break
+    if (![...e.childNodes].some((n) => n.nodeType === 3 && (n.textContent ?? '').trim().length > 1) || !visible(e)) continue
+    const st = getComputedStyle(e)
+    const fg = hex(st.color)
+    if (!fg || fg.a < 0.5) continue
+    let bg: { r: number; g: number; b: number; a: number } | null = null
+    let over = false
+    for (let a: Element | null = e; a; a = a.parentElement) {
+      const as = getComputedStyle(a)
+      if (as.backgroundImage && as.backgroundImage !== 'none') { over = true; break }
+      const c = hex(as.backgroundColor)
+      if (c && c.a > 0.9) { bg = c; break }
+    }
+    if (over || e.closest('img, picture, video, figure.wp-block-cover, .wp-block-cover')) continue
+    bg ??= { r: 255, g: 255, b: 255, a: 1 }
+    const [l1, l2] = [lum(fg), lum(bg)].sort((x, y) => y - x)
+    const ratio = Math.floor(((l1 + 0.05) / (l2 + 0.05)) * 100)
+    const size = parseFloat(st.fontSize)
+    const large = size >= 24 || (size >= 18.66 && Number(st.fontWeight) >= 700)
+    const key = `${toHex(fg)}${toHex(bg)}${large}`
+    if (ratio >= 700 || pairs.has(key)) continue
+    pairs.add(key)
+    contrasts.push({ label: label(e), fg: toHex(fg), bg: toHex(bg), ratio_x100: ratio, large, authored: authored(e) })
+  }
+  // v4: long runs of entries stacked in one column, and how wide their text is
+  const stacks: unknown[] = []
+  if (input.width >= 1200) {
+    for (const g of main.querySelectorAll('*')) {
+      if (stacks.length >= 20) break
+      const kids = [...g.children].filter(visible)
+      if (kids.length < 12) continue
+      const r = g.getBoundingClientRect()
+      if (r.width < 900) continue
+      const rects = kids.map((k) => k.getBoundingClientRect())
+      if (!rects.every((k, i) => i === 0 || k.top >= rects[i - 1].bottom - 2)) continue
+      let textW = 0
+      for (const k of kids) {
+        const range = document.createRange()
+        range.selectNodeContents(k)
+        const kr = range.getBoundingClientRect()
+        textW = Math.max(textW, Math.min(kr.right, r.right) - Math.max(kr.left, r.left))
+      }
+      stacks.push({ label: label(g), items: kids.length, w: Math.round(r.width), text_w: Math.round(textW) })
+    }
+  }
+  // v5: boxes with a ground of their own (not the page's, not a full-width band's) and how close
+  // their text comes to their left or right edge
+  const panels: unknown[] = []
+  {
+    const ground = (el: Element | null) => {
+      for (let a = el; a; a = a.parentElement) {
+        const c = hex(getComputedStyle(a).backgroundColor)
+        if (c && c.a > 0.9) return c
+      }
+      return { r: 255, g: 255, b: 255, a: 1 }
+    }
+    const differs = (a: { r: number; g: number; b: number }, b: { r: number; g: number; b: number }) =>
+      Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b) >= 24
+    for (const e of main.querySelectorAll('*')) {
+      if (panels.length >= 30) break
+      const c = hex(getComputedStyle(e).backgroundColor)
+      if (!c || c.a < 0.9 || !visible(e) || e.matches('a, button, img, picture, video, figure, input, select, textarea, .wp-block-button, .wp-block-button__link')) continue
+      if (!differs(c, ground(e.parentElement))) continue
+      const r = e.getBoundingClientRect()
+      if (r.width < 240 || r.height < 80 || r.width >= input.width - 2) continue
+      let inset = Infinity
+      const walker = document.createTreeWalker(e, NodeFilter.SHOW_TEXT)
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (!(n.textContent ?? '').trim() || !n.parentElement || !visible(n.parentElement)) continue
+        const range = document.createRange()
+        range.selectNodeContents(n)
+        for (const t of range.getClientRects()) {
+          if (t.width >= 1) inset = Math.min(inset, t.left - r.left, r.right - t.right)
+        }
+      }
+      if (inset !== Infinity) panels.push({ label: label(e), w: Math.round(r.width), h: Math.round(r.height), inset: Math.max(0, Math.round(inset)) })
+    }
+  }
+  // v5: two inline texts side by side with nothing between them (`Der Zug|Hauptzugang`)
+  const glued: string[] = []
+  for (const e of main.querySelectorAll('*')) {
+    if (glued.length >= 20) break
+    const kids = e.childNodes
+    for (let i = 0; i + 1 < kids.length && glued.length < 20; i++) {
+      const [a, b] = [kids[i], kids[i + 1]]
+      if (a.nodeType !== 1 || b.nodeType !== 1) continue
+      const [A, B] = [a as Element, b as Element]
+      if (!visible(A) || !visible(B)) continue
+      if (!getComputedStyle(A).display.startsWith('inline') || !getComputedStyle(B).display.startsWith('inline')) continue
+      const [ta, tb] = [(A.textContent ?? '').trim(), (B.textContent ?? '').trim()]
+      if (!/[\p{L}\p{N}]$/u.test(A.textContent ?? '') || !/^[\p{L}\p{N}]/u.test(B.textContent ?? '')) continue
+      const [ra, rb] = [A.getClientRects(), B.getClientRects()]
+      if (!ra.length || !rb.length) continue
+      const [la, fb] = [ra[ra.length - 1], rb[0]]
+      if (Math.abs(la.top - fb.top) > 4 || fb.left - la.right > 2) continue
+      glued.push(`${label(e)}: "${clip(ta, 30)}|${clip(tb, 30)}"`)
+    }
+  }
+  // v5: runs of entries whose title comes below their own text (a byline, a date, an excerpt)
+  const orders: unknown[] = []
+  {
+    const groups = new Map<Element, Element[]>()
+    for (const it of main.querySelectorAll('.wp-block-post-template > li, [class*="ct-"][class*="-item"]')) {
+      const p = it.parentElement
+      if (!p || !visible(it)) continue
+      const same = it.matches('.wp-block-post-template > li') || [...it.classList].some((c) => /^ct-[a-z-]+-item$/.test(c))
+      if (!same) continue
+      groups.set(p, [...(groups.get(p) ?? []), it])
+    }
+    for (const [p, items] of groups) {
+      if (items.length < 2 || orders.length >= 20) continue
+      let late = 0
+      for (const it of items) {
+        const h = [...it.querySelectorAll('h2, h3, h4, h5, h6')].find(visible)
+        if (!h) continue
+        const top = h.getBoundingClientRect().top
+        const before = [...it.querySelectorAll('p')].some(
+          (q) => !h.contains(q) && visible(q) && (q.textContent ?? '').trim().length > 40 && q.getBoundingClientRect().bottom <= top + 2,
+        )
+        if (before) late++
+      }
+      if (late > 0) orders.push({ label: label(p), items: items.length, late, authored: authored(p) && !p.closest('.wp-block-post-template') })
+    }
+  }
+  // v5: the words of the page's own content
+  const bodyEl = main.querySelector('.wp-block-post-content, .entry-content')
+  const body_words = bodyEl ? ((bodyEl as HTMLElement).innerText ?? '').split(/\s+/).filter(Boolean).length : undefined
+  // v5: entries stacked in one column, ruled off by lines of different lengths
+  const ragged: unknown[] = []
+  for (const g of main.querySelectorAll('*')) {
+    if (ragged.length >= 20) break
+    const ruled = [...g.children].filter((k) => {
+      if (!visible(k)) return false
+      const s = getComputedStyle(k)
+      return (parseFloat(s.borderTopWidth) >= 1 && s.borderTopStyle !== 'none') || (parseFloat(s.borderBottomWidth) >= 1 && s.borderBottomStyle !== 'none')
+    })
+    if (ruled.length < 3) continue
+    const rs = ruled.map((k) => k.getBoundingClientRect())
+    if (!rs.every((x) => Math.abs(x.left - rs[0].left) < 2)) continue
+    const ws = rs.map((x) => x.width)
+    const [min, max] = [Math.min(...ws), Math.max(...ws)]
+    if (max - min > 8) ragged.push({ label: label(g), items: ruled.length, min: Math.round(min), max: Math.round(max) })
+  }
+  // v5: a range shown as its two ends (`ct-min` and `ct-max` side by side)
+  const ranges: string[] = []
+  const ends = (el: Element, end: string) => [...el.classList].some((c) => new RegExp(`^ct-(.+-)?${end}(-.+)?$`).test(c))
+  for (const e of main.querySelectorAll('[class*="max"]')) {
+    const p = e.parentElement
+    if (ranges.length >= 10 || !p || !visible(e) || !ends(e, 'max')) continue
+    if ([...p.children].some((k) => k !== e && visible(k) && ends(k, 'min')) && !ranges.includes(label(p))) ranges.push(label(p))
+  }
+  return { lang, page_type, head, headings, hero, frames, images, links, assets, scroll_width, wide, blocks, chips, texts, paragraphs, values, cells, listings, columns, contrasts, stacks, panels, glued, orders, body_words, ragged, ranges }
 }
 
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64')
@@ -412,6 +581,8 @@ async function audit(browser: Browser, path: string, width: number, shot?: strin
     },
   )
   const f: Facts = { path, width, requests: [] }
+  // The same daylight for every audit (a theme may change its scheme at night).
+  await page.clock.setFixedTime(new Date('2026-07-15T12:00:00'))
   try {
     const res = await page.goto(origin + path, { waitUntil: 'domcontentloaded', timeout: 45000 })
     f.status = res?.status() ?? 0

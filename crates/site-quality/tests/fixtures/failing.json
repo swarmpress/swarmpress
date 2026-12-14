@@ -253,5 +253,149 @@
    ],
    "/pages/0/headings/0/text": "The Harbour's things to do"
   }
+ },
+ {
+  "rule": "contrast",
+  "why": "light text on a light card (the night scheme's text on a day surface)",
+  "set": {
+   "/pages/0/contrasts": [
+    {
+     "label": "p.ct-season",
+     "fg": "#f5f0e6",
+     "bg": "#e9e4d8",
+     "ratio_x100": 112,
+     "large": false,
+     "authored": false
+    }
+   ]
+  }
+ },
+ {
+  "rule": "bare-list",
+  "why": "150 events as bare headings in one column",
+  "set": {
+   "/pages/0/stacks": [
+    {
+     "label": "div.ct-collection",
+     "items": 150,
+     "w": 1100,
+     "text_w": 420
+    }
+   ]
+  }
+ },
+ {
+  "rule": "duplicate-entries",
+  "why": "the page's content lists an entry twice",
+  "set": {
+   "/pages/0/headings/3": {
+    "level": 3,
+    "text": "Ferries",
+    "authored": true
+   }
+  }
+ },
+ {
+  "rule": "untranslated",
+  "why": "a German page whose paragraphs are the English page's",
+  "set": {
+   "/pages/0/paragraphs": [
+    {
+     "text": "A walk around the small harbour, its boats and the breakwater.",
+     "authored": true
+    },
+    {
+     "text": "The ferry stops at the end of the pier from April to October.",
+     "authored": true
+    },
+    {
+     "text": "In winter the fishermen pull their boats up into the square.",
+     "authored": true
+    }
+   ],
+   "/pages/2/paragraphs": [
+    {
+     "text": "A walk around the small harbour, its boats and the breakwater.",
+     "authored": true
+    },
+    {
+     "text": "The ferry stops at the end of the pier from April to October.",
+     "authored": true
+    },
+    {
+     "text": "In winter the fishermen pull their boats up into the square.",
+     "authored": true
+    }
+   ]
+  }
+ },
+ {
+  "rule": "panel-inset",
+  "why": "a closing note on a dark ground with its text against its edge",
+  "set": {
+   "/pages/0/panels": [
+    {
+     "label": "div.ct-closing-note \"Plan your stay\"",
+     "w": 760,
+     "h": 320,
+     "inset": 0
+    }
+   ]
+  }
+ },
+ {
+  "rule": "glued-text",
+  "why": "a mode's name running into its note",
+  "set": {
+   "/pages/0/glued": [
+    "summary \"Der Zug|Hauptzugang\""
+   ]
+  }
+ },
+ {
+  "rule": "entry-order",
+  "why": "story cards with their byline, date and excerpt above their title",
+  "set": {
+   "/pages/0/orders": [
+    {
+     "label": "div.ct-blog-index",
+     "items": 6,
+     "late": 6,
+     "authored": true
+    }
+   ]
+  }
+ },
+ {
+  "rule": "empty-body",
+  "why": "a story whose page shows only its title and subtitle",
+  "set": {
+   "/pages/0/page_type": "single",
+   "/pages/1/page_type": "single",
+   "/pages/0/body_words": 24
+  }
+ },
+ {
+  "rule": "ragged-rules",
+  "why": "featured entries shrunk to their text, their rules 400 to 490 px",
+  "set": {
+   "/pages/0/ragged": [
+    {
+     "label": "div.ct-collection-embed",
+     "items": 8,
+     "min": 400,
+     "max": 490
+    }
+   ]
+  }
+ },
+ {
+  "rule": "split-range",
+  "why": "a price range as Min 85 and Max 160",
+  "set": {
+   "/pages/0/ranges": [
+    "div.ct-price-range"
+   ]
+  }
  }
 ]

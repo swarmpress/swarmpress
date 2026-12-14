@@ -106,7 +106,56 @@ fn the_shipped_standard_parses_and_names_exactly_the_evaluated_rules() {
     let v3 = Standard::from_json(site_quality::standard::V3_JSON).expect("v3 parses");
     assert_eq!((v3.version, v3.changes.len()), (3, 6));
     assert_eq!(v3.rules.len(), v2.rules.len() + 5);
-    assert_eq!(Standard::current(), v3);
+    let v4 = Standard::from_json(site_quality::standard::V4_JSON).expect("v4 parses");
+    assert_eq!((v4.version, v4.changes.len()), (4, 5));
+    assert_eq!(v4.rules.len(), v3.rules.len() + 4);
+    let v5 = Standard::from_json(site_quality::standard::V5_JSON).expect("v5 parses");
+    assert_eq!((v5.version, v5.changes.len()), (5, 7));
+    assert_eq!(v5.rules.len(), v4.rules.len() + 6);
+    assert_eq!(Standard::v4(), v4);
+    assert_eq!(Standard::current(), v5);
+}
+
+#[test]
+fn v5_the_full_collection_under_a_listing_is_no_duplicate() {
+    let v4 = Standard::v4();
+    let v5 = Standard::current();
+    let mut s = clean();
+    // The listing features "Ferries"; the content's embedded collection holds every entry.
+    s.pages[0].headings.push(site_quality::facts::Heading {
+        level: 3,
+        text: "Ferries".into(),
+        listing: true,
+        ..Default::default()
+    });
+    s.pages[0].headings[2].embed = true;
+    assert_eq!(rules_of(&v4, &s), one("duplicate-entries"));
+    assert!(rules_of(&v5, &s).is_empty());
+    // A panel 16 px in is fine, 8 px is not; a story with its text passes.
+    let mut s = clean();
+    s.pages[0].panels.push(site_quality::facts::Panel {
+        label: "div.ct-note".into(),
+        w: 600,
+        h: 200,
+        inset: 16,
+    });
+    s.pages[0].page_type = "single".into();
+    s.pages[0].body_words = Some(800);
+    s.pages[0].ragged.push(site_quality::facts::Ragged {
+        label: "div.ct-items".into(),
+        items: 5,
+        min: 1080,
+        max: 1100,
+    });
+    s.pages[0].orders.push(site_quality::facts::Order {
+        label: "ul.wp-block-post-template".into(),
+        items: 9,
+        late: 1,
+        authored: false,
+    });
+    assert!(rules_of(&v5, &s).is_empty());
+    s.pages[0].panels[0].inset = 8;
+    assert_eq!(rules_of(&v5, &s), one("panel-inset"));
 }
 
 #[test]
@@ -296,6 +345,48 @@ fn mutations() -> Vec<(&'static str, Mutation)> {
                 value: " ".into(),
             })
         }),
+        ("contrast", |s| {
+            s.pages[3].contrasts.push(site_quality::facts::Contrast {
+                label: "h2".into(),
+                fg: "#999999".into(),
+                bg: "#ffffff".into(),
+                ratio_x100: 285,
+                large: true,
+                authored: false,
+            })
+        }),
+        ("bare-list", |s| {
+            s.pages[2].stacks.push(site_quality::facts::Stack {
+                label: "div.ct-collection-hikes".into(),
+                items: 40,
+                w: 1167,
+                text_w: 500,
+            })
+        }),
+        ("duplicate-entries", |s| {
+            for i in [0, 1] {
+                s.pages[2].headings.push(site_quality::facts::Heading {
+                    level: 3,
+                    text: "Wo es ein Café gibt".into(),
+                    listing: true,
+                    ..Default::default()
+                });
+                let _ = i;
+            }
+        }),
+        ("untranslated", |s| {
+            let p = |t: &str| site_quality::facts::Para {
+                text: t.into(),
+                authored: true,
+            };
+            let en = vec![
+                p("The harbour is the village's living room, morning and night."),
+                p("Boats are pulled up the ramp when the sea turns rough."),
+                p("Fishermen still mend their nets on the quay in October."),
+            ];
+            s.pages[0].paragraphs = en.clone();
+            s.pages[2].paragraphs = en;
+        }),
         ("listing-place", |s| {
             s.pages[2].listings[0].heading = "Harbour · Unternehmungen".into();
             s.pages[2].listings[0].places = vec!["lighthouse".into()];
@@ -304,6 +395,41 @@ fn mutations() -> Vec<(&'static str, Mutation)> {
                 heading: "Lighthouse".into(),
                 places: vec!["lighthouse".into()],
             });
+        }),
+        ("panel-inset", |s| {
+            s.pages[3].panels.push(site_quality::facts::Panel {
+                label: "div.has-background".into(),
+                w: 350,
+                h: 240,
+                inset: 4,
+            })
+        }),
+        ("glued-text", |s| {
+            s.pages[1].glued.push("p.ct-meta \"EUR|100-180\"".into())
+        }),
+        ("entry-order", |s| {
+            s.pages[2].orders.push(site_quality::facts::Order {
+                label: "ul.wp-block-post-template".into(),
+                items: 4,
+                late: 3,
+                authored: false,
+            })
+        }),
+        ("empty-body", |s| {
+            s.pages[2].page_type = "single-post".into();
+            s.pages[3].page_type = "single-post".into();
+            s.pages[2].body_words = Some(0);
+        }),
+        ("ragged-rules", |s| {
+            s.pages[1].ragged.push(site_quality::facts::Ragged {
+                label: "div.ct-items".into(),
+                items: 3,
+                min: 200,
+                max: 340,
+            })
+        }),
+        ("split-range", |s| {
+            s.pages[2].ranges.push("div.ct-meta-group".into())
         }),
     ]
 }
@@ -517,8 +643,76 @@ fn v3_an_english_chip_on_a_german_page_is_a_design_word_left_in_english() {
     let mut s = clean();
     s.pages[2].chips[0].text = "Harbour".into();
     assert!(rules_of(&std, &s).is_empty(), "the place's own name");
+    // A fact's value left in English is the content's (the editor's).
+    let mut s = clean();
+    s.pages[0].cells[0].value = "30-45 minutes".into();
+    s.pages[2].cells[0].value = "30-45 minutes".into();
+    let found = evaluate(&std, &s.site, &s.pages);
+    assert_eq!(found.len(), 1, "{found:#?}");
+    assert_eq!(
+        (found[0].rule.as_str(), found[0].route),
+        ("english-label", site_quality::Route::Editor)
+    );
     // v2 did not look at chips.
     let mut s = clean();
     s.pages[2].chips[1].text = "Church".into();
     assert!(rules_of(&Standard::v2(), &s).is_empty());
+    let _ = Standard::v3();
+}
+
+#[test]
+fn v4_entries_of_two_places_may_share_a_name_and_editors_picks_may_repeat_the_listing() {
+    use site_quality::facts::Heading;
+    let std = Standard::current();
+    let h = |text: &str, listing: bool, place: &str, embed: bool| Heading {
+        level: 3,
+        text: text.into(),
+        listing,
+        place: place.into(),
+        embed,
+        ..Heading::default()
+    };
+    // Two churches of one saint in two villages: no finding.
+    let mut s = clean();
+    s.pages[0]
+        .headings
+        .push(h("Church of San Giovanni", true, "riomaggiore", false));
+    s.pages[0]
+        .headings
+        .push(h("Church of San Giovanni", true, "monterosso", false));
+    assert!(rules_of(&std, &s).is_empty());
+    // The editors' picks (a curated collection) above the full listing: no finding.
+    let mut s = clean();
+    s.pages[0].headings.push(h("Dau Cila", false, "", false));
+    s.pages[0]
+        .headings
+        .push(h("Dau Cila", true, "corniglia", false));
+    assert!(rules_of(&std, &s).is_empty());
+    // An embedded collection repeating the listing: the platform's in v4, the full collection
+    // (no finding) from v5.
+    let mut s = clean();
+    s.pages[0].headings.push(h("Dau Cila", false, "", true));
+    s.pages[0]
+        .headings
+        .push(h("Dau Cila", true, "corniglia", false));
+    let found = evaluate(&Standard::v4(), &s.site, &s.pages);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].route, site_quality::Route::Platform);
+    assert!(evaluate(&std, &s.site, &s.pages).is_empty());
+}
+
+#[test]
+fn v4_a_box_as_tall_as_its_chip_is_no_empty_frame() {
+    let std = Standard::current();
+    let mut s = clean();
+    let f = &mut s.pages[1].frames[0];
+    f.images = 0;
+    f.loaded = 0;
+    f.w = 101;
+    f.h = 64;
+    f.text = 16;
+    f.content_h = 60;
+    assert!(rules_of(&std, &s).is_empty());
+    s.pages[1].frames[0].h = 300;
+    assert_eq!(rules_of(&std, &s), one("empty-frame"));
 }

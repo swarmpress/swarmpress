@@ -373,7 +373,8 @@ pub fn story_place(post: &Value, lang: &str) -> Option<&'static str> {
 /// A story (`blog-article`) as the design's article (module docs).
 pub fn article(b: &Value, lang: &str) -> String {
     let null = Value::Null;
-    let post = b.get("post").unwrap_or(&null);
+    // The story's fields under `post`, or on the block itself (a page's `blog-article`).
+    let post = b.get("post").unwrap_or(b);
     let text = |k: &str| {
         post.get(k)
             .and_then(|t| localized(t, lang))
@@ -440,6 +441,83 @@ pub fn article(b: &Value, lang: &str) -> String {
     }
     // The text: its intro, then its sections with anchored headings, listed in the contents.
     let content = b.get("content").unwrap_or(&null);
+    let contents = |titles: &[&str]| {
+        let lis: String = titles
+            .iter()
+            .map(|t| {
+                format!(
+                    "<!-- wp:list-item -->\n<li><a href=\"#{}\">{}</a></li>\n<!-- /wp:list-item -->\n",
+                    anchor(t),
+                    markup::inline(t)
+                )
+            })
+            .collect();
+        let mut inner =
+            markup::paragraph_html(&markup::escape(ON_THIS_PAGE), Some("ct-contents-label"));
+        inner.push_str(&format!(
+            "<!-- wp:list {{\"ordered\":true}} -->\n<ol class=\"wp-block-list\">{lis}</ol>\n<!-- /wp:list -->\n"
+        ));
+        markup::group("ct-contents", &inner)
+    };
+    // A text given as typed blocks (`lead`, `heading`, `paragraph`, `quote`, `image`, a list of
+    // tips): each in its form, in order (site-standard v5, empty-body).
+    if let Value::Array(items) = content {
+        fn of(x: &Value) -> &str {
+            x.get("type").and_then(Value::as_str).unwrap_or("")
+        }
+        fn said<'a>(x: &'a Value, lang: &str) -> Option<&'a str> {
+            x.get("text").and_then(|t| localized(t, lang))
+        }
+        let heads: Vec<&str> = items
+            .iter()
+            .filter(|x| of(x) == "heading")
+            .filter_map(|x| said(x, lang))
+            .collect();
+        if heads.len() >= 2 {
+            out.push_str(&contents(&heads));
+        }
+        let mut seen = BTreeSet::new();
+        for x in items {
+            match (of(x), said(x, lang)) {
+                ("heading", Some(t)) => {
+                    let mut id = anchor(t);
+                    while !seen.insert(id.clone()) {
+                        id.push_str("-2");
+                    }
+                    let level = x
+                        .get("level")
+                        .and_then(Value::as_u64)
+                        .unwrap_or(2)
+                        .clamp(2, 4) as u8;
+                    out.push_str(&heading_anchor(&markup::inline(t), level, &id));
+                }
+                (kind @ ("lead" | "intro" | "paragraph" | "text"), Some(t)) => {
+                    let class = if matches!(kind, "lead" | "intro") {
+                        "ct-intro"
+                    } else {
+                        "ct-text"
+                    };
+                    for p in t.split("\n\n").filter(|p| !p.trim().is_empty()) {
+                        out.push_str(&markup::paragraph_html(
+                            &markup::inline(p.trim()),
+                            Some(class),
+                        ));
+                    }
+                }
+                ("quote", Some(t)) => {
+                    let by = x.get("author").and_then(|a| localized(a, lang));
+                    out.push_str(&markup::quote(t, by));
+                }
+                _ => {
+                    let mut notes = markup::Notes::default();
+                    let html = markup::block(x, lang, &mut notes);
+                    if notes.empty_blocks.is_empty() {
+                        out.push_str(&html);
+                    }
+                }
+            }
+        }
+    }
     let sections: Vec<(String, String)> = content
         .get("sections")
         .and_then(Value::as_array)
@@ -454,20 +532,8 @@ pub fn article(b: &Value, lang: &str) -> String {
         })
         .unwrap_or_default();
     if sections.len() >= 2 {
-        let items: Vec<String> = sections
-            .iter()
-            .map(|(t, _)| format!("<a href=\"#{}\">{}</a>", anchor(t), markup::inline(t)))
-            .collect();
-        let lis: String = items
-            .iter()
-            .map(|i| format!("<!-- wp:list-item -->\n<li>{i}</li>\n<!-- /wp:list-item -->\n"))
-            .collect();
-        let mut inner =
-            markup::paragraph_html(&markup::escape(ON_THIS_PAGE), Some("ct-contents-label"));
-        inner.push_str(&format!(
-            "<!-- wp:list {{\"ordered\":true}} -->\n<ol class=\"wp-block-list\">{lis}</ol>\n<!-- /wp:list -->\n"
-        ));
-        out.push_str(&markup::group("ct-contents", &inner));
+        let titles: Vec<&str> = sections.iter().map(|(t, _)| t.as_str()).collect();
+        out.push_str(&contents(&titles));
     }
     if let Some(intro) = content.get("intro").and_then(|t| localized(t, lang)) {
         for p in intro.split("\n\n").filter(|p| !p.trim().is_empty()) {
@@ -506,6 +572,25 @@ pub fn article(b: &Value, lang: &str) -> String {
             if notes.empty_blocks.is_empty() {
                 out.push_str(&rest);
             }
+        }
+    }
+    // The story's key points (a page's `sidebar.keyTakeaways`) as a list after its text.
+    if let Some(points) = b
+        .get("sidebar")
+        .and_then(|sb| sb.get("keyTakeaways"))
+        .and_then(|k| match k {
+            Value::Object(o) => o.get(lang).or_else(|| o.get("en")),
+            other => Some(other),
+        })
+        .and_then(Value::as_array)
+    {
+        let ps: Vec<&str> = points
+            .iter()
+            .filter_map(Value::as_str)
+            .filter(|p| !p.trim().is_empty())
+            .collect();
+        if !ps.is_empty() {
+            out.push_str(&markup::list_with_class(&ps, Some("ct-key-takeaways")));
         }
     }
     if let Some(tags) = post.get("tags").and_then(Value::as_array) {
